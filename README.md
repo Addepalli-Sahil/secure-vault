@@ -1,43 +1,33 @@
-# 🔐 SecureVault — Intelligent Digital Locker & Document Management System
+# SecureVault
 
-[![Java 17](https://img.shields.io/badge/Java-17-orange.svg)](https://www.oracle.com/java/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-2.7.0-brightgreen.svg)](https://spring.io/projects/spring-boot)
-[![React](https://img.shields.io/badge/React-18.2.0-61dafb.svg)](https://reactjs.org/)
-[![MySQL](https://img.shields.io/badge/MySQL-8.0-blue.svg)](https://www.mysql.com/)
-[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/Backend%20Tests-232%20Passed-success.svg)]()
-[![Frontend Tests](https://img.shields.io/badge/Frontend%20Tests-40%20Passed-success.svg)]()
-[![Code Coverage](https://img.shields.io/badge/Coverage-83.09%25%20JaCoCo-success.svg)]()
+SecureVault is a document locker I’m building as a project. It lets people upload and organize documents, keep track of versions, search document text with OCR, and share files with other users. I built the frontend with React and the API with Spring Boot. The project also includes role-based approvals, audit logs, and QR-based document verification.
 
-> **SecureVault** is an enterprise-grade, secure digital locker and document management platform engineered with defense-in-depth principles. It offers end-to-end document lifecycle management: cryptographic SHA-256 integrity checks, immutable version history, Apache Tesseract OCR indexing with MySQL FULLTEXT search, role-based approval workflows, tamper-evident QR code issuance, and zero-knowledge public verification.
+## About me
 
-## Project Owner
-
-**Sahil Addepalli** (GitHub: [Addepalli-Sahil](https://github.com/Addepalli-Sahil)) is the owner of SecureVault. He is a final-year B.Tech Computer Science and Engineering student at Vellore Institute of Technology, India, graduating in 2027. His industry experience includes Python, Flask, React, REST APIs, MySQL, and AI, with an interest in secure, collaborative, and utilitarian software.
+I’m Sahil Addepalli, a final-year B.Tech Computer Science and Engineering student at Vellore Institute of Technology, India, graduating in 2027. I have industry experience with Python, Flask, React, REST APIs, MySQL, and AI. I enjoy working on secure, collaborative, and practical software. SecureVault is my project, and I’ve worked on it with contributions from my teammates.
 
 ---
 
-## 📑 Table of Contents
+## Contents
 
-- [System Architecture](#-system-architecture)
-- [Key Features](#-key-features)
-- [Technology Stack](#-technology-stack)
-- [Default Seed Accounts & RBAC Matrix](#-default-seed-accounts--rbac-matrix)
-- [Getting Started](#-getting-started)
+- [System Architecture](#system-architecture)
+- [Key Features](#key-features)
+- [Technology Stack](#technology-stack)
+- [Default Accounts and Roles](#default-accounts-and-roles)
+- [Getting Started](#getting-started)
   - [Prerequisites](#prerequisites)
   - [Local Development Setup](#local-development-setup)
-  - [Docker Compose Quickstart](#docker-compose-quickstart)
-- [Environment Configuration](#-environment-configuration)
-- [API Documentation & Swagger UI](#-api-documentation--swagger-ui)
-- [Project Directory Structure](#-project-directory-structure)
-- [Testing & Quality Assurance](#-testing--quality-assurance)
-- [Security Architecture](#-security-architecture)
-- [UI Screenshots](#-ui-screenshots)
-- [Product Roadmap](#-product-roadmap)
+  - [Run with Docker Compose](#run-with-docker-compose)
+- [Environment Variables](#environment-variables)
+- [API Documentation](#api-documentation)
+- [Project Structure](#project-structure)
+- [Tests](#tests)
+- [Security](#security)
+- [Roadmap](#roadmap)
 
 ---
 
-## 🏛️ System Architecture
+## System Architecture
 
 ```mermaid
 graph TB
@@ -48,7 +38,7 @@ graph TB
         UI --> Redux --> Axios
     end
 
-    subgraph Security_Perimeter ["API Gateway & Security Filters (:8080)"]
+    subgraph Security_Perimeter ["Spring Security Filters (:8080)"]
         CORS["Strict CORS Filter"]
         RateLimit["IP & User Rate Limiter"]
         Lockout["Brute-Force Login Guard (5 attempts/15 min)"]
@@ -93,101 +83,92 @@ graph TB
 
 ---
 
-## ✨ Key Features
+## Key Features
 
-1. **Authentication & Identity Defense:**
-   - Stateless JWT authentication signed with HMAC-SHA256 (`>= 256-bit` secret).
-   - In-database token blocklist (`revoked_tokens`) for instantaneous logout invalidation.
-   - Dual-keyed brute-force lockout (`email:ip`) locking accounts for 15 minutes after 5 failed attempts.
-   - BCrypt hashing with strength cost factor 10.
+1. **Sign-in and account security**
+   - JWT-based authentication with a token blocklist for logout.
+   - Failed-login throttling and temporary lockouts.
+   - BCrypt password hashing.
 
-2. **Strict Role-Based Access Control (RBAC):**
-   - Four distinct personas: `ADMIN`, `EMPLOYEE`, `REVIEWER`, and `VERIFIER`.
-   - Admin safeguards preventing accidental self-lockout or self-demotion.
-   - Method-level security via Spring `@PreAuthorize` coupled with object-level ownership checks preventing IDOR.
+2. **Roles and permissions**
+   - Four roles: `ADMIN`, `EMPLOYEE`, `REVIEWER`, and `VERIFIER`.
+   - Access checks at both the endpoint and document-owner level.
 
-3. **Secure Document Ingestion:**
-   - Multi-stage validation: File extension whitelist + Apache Tika MIME magic-byte header inspection.
-   - Content sanitization: Filename normalization preventing Path Traversal (`../`).
-   - Storage isolation: Files saved as random UUIDs outside web root (`storage/documents/`).
+3. **Document storage**
+   - Checks file types and content before accepting an upload.
+   - Stores files under generated names rather than using the uploaded filename as a path.
 
-4. **Immutable Version Control:**
-   - Automatic delta versioning on document updates.
-   - SHA-256 checksum fingerprinting per version.
-   - One-click rollback to prior versions with automatic version chain preservation.
+4. **Version history**
+   - Saves a new version when a document is updated.
+   - Records a SHA-256 checksum for each version and supports restoring an earlier one.
 
-5. **OCR Pipeline & Full-Text Search:**
-   - Asynchronous OCR extraction powered by Apache Tesseract (`eng`).
-   - Natural language and keyword search utilizing MySQL `FULLTEXT` indexing on extracted text, title, and tags.
-   - Permission-aware search results ensuring private files never leak in search results.
+5. **OCR and search**
+   - Extracts text from supported documents in the background using Tesseract.
+   - Searches document details and extracted text, while applying the user’s access permissions.
 
-6. **Workflow Approvals & Reviewer Gatekeeping:**
-   - Multi-step approval state machine: `PENDING` -> `APPROVED` or `REJECTED`.
-   - Immutable comments log for auditability.
-   - Immediate triggering of QR generation upon reviewer approval.
+6. **Approvals**
+   - Reviewers can approve or reject submitted documents and leave comments.
+   - Approved documents can be issued a verification QR code.
 
-7. **Cryptographic Verification & Tamper-Evident QR:**
-   - ZXing QR generation embedding a tamper-proof verification URL: `/verify/{verificationId}`.
-   - Zero-Knowledge public verification endpoint leaking no private owner identifiers or file contents.
-   - Public file-authenticity check: upload any file to compare its SHA-256 against the recorded hash.
+7. **Document verification**
+   - Generates QR codes that link to a public verification page.
+   - Lets visitors check a document’s status or compare an uploaded file’s checksum without seeing private document contents.
 
-8. **Fine-Grained Document Sharing:**
-   - Granular delegation: `VIEW`, `DOWNLOAD`, or `EDIT` permissions.
-   - Time-bound sharing with optional expiration timestamps.
-   - Immediate access revocation by the document owner or system admin.
+8. **Sharing**
+   - Owners can share documents with `VIEW`, `DOWNLOAD`, or `EDIT` permissions.
+   - Shares can have an expiry date and can be revoked.
 
-9. **Folder Organization & Soft Deletion:**
-   - Hierarchical folder categorization.
-   - Two-stage lifecycle: Soft delete to `Trash` with 30-day restore capability, followed by irreversible permanent purge.
+9. **Folders and trash**
+   - Organizes documents in folders.
+   - Deleted documents can be restored from Trash during the retention period before permanent removal.
 
-10. **Auditing, Compliance & Analytics:**
-    - Tamper-evident audit logging recording Actor, Action, Entity, IP address, and Timestamp.
-    - One-click CSV export of audit trails for compliance reporting.
-    - Rich executive dashboards with monthly trends, category charts, and storage quotas.
+10. **Audit logs and analytics**
+    - Records important user and document actions.
+    - Admins can review and export audit logs; dashboards show document and activity summaries.
 
 ---
 
-## 🛠️ Technology Stack
+## Technology Stack
 
 | Layer | Technology | Version | Purpose |
 |---|---|---|---|
 | **Frontend** | React.js | 18.2.0 | Reactive Single Page Application |
 | | Redux Toolkit | 1.9.7 | Centralized state management (Auth, Docs, Folders) |
-| | React Router DOM | 6.30.1 | Client-side routing with role-based Route Guards |
-| | Axios | 1.11.0 | HTTP client with automatic JWT Bearer interceptor |
-| | Lucide React | 0.544.0 | Modern UI icon library |
-| | Recharts | 3.10.1 | Data visualization for executive analytics |
-| **Backend** | Spring Boot | 2.7.0 | Enterprise Java REST Framework |
-| | Spring Security | 5.7.1 | Security filter chain, RBAC, method security |
-| | Java | 11 / 17 | Core platform language |
-| | Spring Data JPA | 2.7.0 | ORM layer (Hibernate 5) |
-| | JJWT (io.jsonwebtoken) | 0.9.1 | JWT generation, signing, and verification |
-| | Apache Tika | 2.8.0 | Magic-byte MIME type validation |
-| | Tess4J / Tesseract | 5.7.0 / 4.x+ | Optical Character Recognition (OCR) engine |
-| | ZXing (Zebra Crossing) | 3.5.1 | QR code generation & encoding |
-| | springdoc-openapi | 1.6.15 | OpenAPI 3.0 & Swagger UI documentation |
-| **Database** | MySQL | 8.0 | Relational database with InnoDB FULLTEXT indexes |
-| **Testing** | JUnit 5 & Mockito | 5.8.2 / 4.5.1 | Backend unit & integration test framework |
-| | JaCoCo | 0.8.10 | Code coverage analysis (83.09% on service package) |
-| | Jest & RTL | 27.5.1 / 13.4.0 | Frontend component & state testing |
-| **DevOps** | Docker & Compose | 3.8 | Multi-container orchestration |
+| | React Router DOM | 6.30.1 | Page routing |
+| | Axios | 1.11.0 | API requests and JWT headers |
+| | Lucide React | 0.544.0 | Icons |
+| | Recharts | 3.10.1 | Charts |
+| **Backend** | Spring Boot | 2.7.0 | REST API |
+| | Spring Security | 5.7.1 | Authentication and authorization |
+| | Java | 11 (17 in Docker) | Backend runtime |
+| | Spring Data JPA | 2.7.0 | Database access |
+| | JJWT | 0.11.5 | JWT creation and validation |
+| | Apache Tika | 2.8.0 | File type detection |
+| | Tess4J | 5.8.0 | OCR integration |
+| | ZXing | 3.5.1 | QR code generation |
+| | springdoc-openapi | 1.6.15 | OpenAPI and Swagger UI |
+| **Database** | MySQL | 8.0 | Relational database |
+| **Testing** | JUnit 5 and Mockito | 5.8.2 / 4.5.1 | Backend tests |
+| | JaCoCo | 0.8.10 | Java code coverage |
+| | Jest and React Testing Library | 27.5.1 / 13.4.0 | Frontend tests |
+| **DevOps** | Docker Compose | 3.8 file format | Local multi-container setup |
 
 ---
 
-## 👥 Default Seed Accounts & RBAC Matrix
+## Default Accounts and Roles
 
 The system seeds standard accounts on first launch via [`DatabaseSeeder.java`](springapp/src/main/java/com/securevault/config/DatabaseSeeder.java):
 
 | Role | Default Email | Password | Permissions & Scope |
 |---|---|---|---|
-| `ADMIN` | `admin@securevault.com` | `Admin@12345` | Global system control, user role management, account lock/unlock, global audit log query, CSV export, view all system documents. |
-| `EMPLOYEE` | *Registered via `/register`* | *User defined* | Upload documents, manage personal folders, edit/version own docs, share docs with specific permissions, move to trash. |
-| `REVIEWER` | *Promoted by Admin* | *Assigned* | Review submitted documents, approve/reject pending submissions with mandatory review notes, trigger QR issuance. |
-| `VERIFIER` | *Promoted by Admin* | *Assigned* | Inspect approved document records, perform cryptographic file hash matches, verify QR codes. |
+| `ADMIN` | `admin@securevault.com` | Set with `ADMIN_PASSWORD` | Manage users and roles, review system activity, export audit logs, and access documents. |
+| `EMPLOYEE` | Register through `/register` | Set during registration | Upload and manage documents, organize folders, and share files. |
+| `REVIEWER` | Assigned by an admin | Set for the account | Review submitted documents and approve or reject them. |
+| `VERIFIER` | Assigned by an admin | Set for the account | Check approved documents and verify files or QR codes. |
 
-### RBAC Permission Matrix
+### Role permissions
 
-| Capability | ADMIN | EMPLOYEE | REVIEWER | VERIFIER | Public (Anon) |
+| Capability | Admin | Employee | Reviewer | Verifier | Public |
 |---|:---:|:---:|:---:|:---:|:---:|
 | User Registration & Login | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Upload & Version Documents | ✅ | ✅ | ❌ | ❌ | ❌ |
@@ -195,268 +176,180 @@ The system seeds standard accounts on first launch via [`DatabaseSeeder.java`](s
 | View Shared Documents | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Approve / Reject Documents | ✅ | ❌ | ✅ | ❌ | ❌ |
 | Issue & Revoke QR Codes | ✅ | ❌ | ✅ | ❌ | ❌ |
-| Zero-Knowledge Public Verification | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Public Document Verification | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Manage User Roles & Accounts | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Export Audit Trail CSV | ✅ | ❌ | ❌ | ❌ | ❌ |
 | View Analytics Dashboards | ✅ | ✅ (Own) | ✅ (Own) | ❌ | ❌ |
 
 ---
 
-## 🚀 Getting Started
+## Getting Started
 
 ### Prerequisites
 
-Ensure you have the following installed on your machine:
-- **Java Development Kit (JDK):** Version 11 or 17 (`java -version`)
-- **Apache Maven:** Version 3.8+ (`mvn -version`)
-- **Node.js:** Version 16+ or 18+ and `npm` (`node -v`, `npm -v`)
-- **MySQL Server:** Version 8.0+ running locally on port 3306
-- **Tesseract OCR (Optional for local non-Docker OCR):** `tesseract` binary installed (`brew install tesseract` on macOS, `apt install tesseract-ocr` on Ubuntu)
+For a local run, install Java 11 or 17, Maven 3.8 or later, Node.js 16 or later with npm, and MySQL 8. Install Tesseract if you want OCR when running outside Docker.
 
 ---
 
 ### Local Development Setup
 
-#### Step 1: Database Initialization
-Open your MySQL terminal or GUI client (Workbench, DBeaver) and create the database:
+Create the database in MySQL:
+
 ```sql
 CREATE DATABASE document_management CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-#### Step 2: Environment Configuration
-Copy `.env.example` in the root folder to `.env` or set the environment variables in your terminal:
-```bash
-cp .env.example .env
-```
-Ensure your database credentials match `springapp/src/main/resources/application.properties`:
-```properties
-spring.datasource.url=jdbc:mysql://localhost:3306/document_management?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
-spring.datasource.username=root
-spring.datasource.password=your_mysql_password
+Set the database environment variables before starting the backend. `.env.example` is a reference; Spring Boot does not load a root `.env` file when you run Maven directly. The Docker Compose service settings are in `docker-compose.yml`; change its demo credentials and secrets before using real data.
+
+For example, in PowerShell:
+
+```powershell
+$env:DB_URL = "jdbc:mysql://localhost:3306/document_management?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true"
+$env:DB_USERNAME = "root"
+$env:DB_PASSWORD = "your_mysql_password"
+$env:ADMIN_EMAIL = "admin@securevault.com"
+$env:ADMIN_PASSWORD = "replace-with-a-strong-password"
 ```
 
-#### Step 3: Run the Spring Boot Backend
-Navigate to the backend directory and launch the application:
+Start the backend:
+
 ```bash
 cd springapp
-mvn clean spring-boot:run
+mvn spring-boot:run
 ```
-- The backend initializes on port `8080`.
-- The database schema is automatically updated via Hibernate.
-- Default roles (`ADMIN`, `EMPLOYEE`, `REVIEWER`, `VERIFIER`) and the seed admin account are inserted.
-- Verify backend health: Open `http://localhost:8080/swagger-ui` in your browser.
 
-#### Step 4: Run the React Frontend
-Open a new terminal window, navigate to the frontend directory, install dependencies, and start the development server:
+The API runs on port `8080`. On first startup, it creates the roles and seed admin account. Swagger UI is available at `http://localhost:8080/swagger-ui`.
+
+In another terminal, install the frontend dependencies and start React:
+
 ```bash
 cd reactapp
 npm install --legacy-peer-deps
 npm start
 ```
-- The frontend will automatically launch at `http://localhost:3000`.
-- You can now log in using `admin@securevault.com` / `Admin@12345` or register a new Employee account.
 
----
+The frontend runs at `http://localhost:3000`. Sign in with the admin email and password you set above, or register an employee account.
 
-### Docker Compose Quickstart
+### Run with Docker Compose
 
-To run the entire multi-tier stack (MySQL 8.0 + Spring Boot + Nginx React SPA) with a single command without installing JDK, Maven, or MySQL locally:
+To start MySQL, the API, and the frontend together, make sure Docker Desktop is running and run:
 
-```bash
-docker-compose up --build -d
+```sh
+docker compose up --build -d
 ```
 
-- **Frontend SPA:** `http://localhost:3000`
-- **Backend API:** `http://localhost:8080`
-- **Swagger Documentation:** `http://localhost:8080/swagger-ui/`
-- **MySQL Database:** `localhost:3306`
+The frontend is at `http://localhost:3000`, the API at `http://localhost:8080`, and Swagger UI at `http://localhost:8080/swagger-ui/`.
 
-To shut down the cluster and clean up containers:
-```bash
-docker-compose down
+Stop the containers with:
+
+```sh
+docker compose down
 ```
 
 ---
 
-## ⚙️ Environment Configuration
+## Environment Variables
 
-All configurable properties in the system can be customized via environment variables:
+The app reads these settings from environment variables. Use your own database password and JWT secret, and do not commit a real `.env` file.
 
 | Variable Name | Default Value | Description |
 |---|---|---|
-| `DB_URL` | `jdbc:mysql://localhost:3306/document_management...` | JDBC database connection string |
-| `DB_USERNAME` | `root` | MySQL database username |
-| `DB_PASSWORD` | `rootpassword` | MySQL database password |
-| `JWT_SECRET` | *(256-bit Base64 Key)* | HMAC-SHA256 signing key (must be $\ge$ 256 bits) |
-| `JWT_EXPIRATION` | `3600000` (1 hour) | Token validity lifetime in milliseconds |
-| `CORS_ALLOWED_ORIGINS`| `http://localhost:3000` | Comma-separated allowed frontend origins |
-| `ADMIN_NAME` | `Admin User` | Seed administrator display name |
-| `ADMIN_EMAIL` | `admin@securevault.com` | Seed administrator login email |
-| `ADMIN_PASSWORD` | `Admin@12345` | Seed administrator initial password |
-| `UPLOAD_DIR` | `storage/documents` | Storage folder for uploaded documents |
-| `QR_DIR` | `storage/qr` | Storage folder for generated QR PNGs |
-| `MAX_DOC_SIZE` | `10485760` (10 MB) | Max file upload size limit |
-| `MAX_IMAGE_SIZE` | `5242880` (5 MB) | Max image upload size limit |
-| `MAX_LOGIN_ATTEMPTS` | `5` | Maximum failed logins before temporary lockout |
-| `LOCKOUT_DURATION_MINUTES` | `15` | Brute force lockout cooldown window |
-| `OCR_ENABLED` | `true` | Enable/disable background Tesseract OCR worker |
-| `TESSDATA_PREFIX` | `storage/tessdata` | Path to Tesseract trained language models |
+| `DB_URL` | Local MySQL URL | JDBC connection string |
+| `DB_USERNAME` | `root` | MySQL user |
+| `DB_PASSWORD` | Empty | MySQL password |
+| `JWT_SECRET` | Development fallback | JWT signing key; use a unique secret of at least 256 bits |
+| `JWT_EXPIRATION` | `3600000` | Token lifetime in milliseconds |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000` | Comma-separated allowed frontend origins |
+| `ADMIN_NAME` | `Admin User` | Name for the seed admin account |
+| `ADMIN_EMAIL` | `admin@securevault.com` | Email for the seed admin account |
+| `ADMIN_PASSWORD` | Development fallback | Seed admin password; set a unique value before deployment |
+| `UPLOAD_DIR` | `storage/documents` | Location for uploaded files |
+| `QR_DIR` | `storage/qr` | Location for generated QR codes |
+| `MAX_DOC_SIZE` | `10485760` | Maximum document size in bytes |
+| `MAX_IMAGE_SIZE` | `5242880` | Maximum image size in bytes |
+| `MAX_LOGIN_ATTEMPTS` | `5` | Failed login attempts before lockout |
+| `LOCKOUT_DURATION_MINUTES` | `15` | Lockout duration |
+| `OCR_ENABLED` | `true` | Whether background OCR is enabled |
+| `TESSDATA_PREFIX` | `storage/tessdata` | Tesseract language data directory |
 
 ---
 
-## 📖 API Documentation & Swagger UI
+## API Documentation
 
-SecureVault includes complete OpenAPI 3.0 specification documents and interactive Swagger UI:
+The API has an OpenAPI 3.0 specification and a Swagger UI page:
 
 - **Interactive Swagger UI:** [`http://localhost:8080/swagger-ui`](http://localhost:8080/swagger-ui)
 - **Raw OpenAPI 3.0 JSON:** [`http://localhost:8080/v3/api-docs`](http://localhost:8080/v3/api-docs)
 - **Repository Export:** Stored directly in the project at [`openapi.json`](openapi.json) and [`docs/openapi.json`](docs/openapi.json).
 - **Postman Collection:** [`postman/SecureVault.postman_collection.json`](postman/SecureVault.postman_collection.json)
 
-### Using Swagger UI with JWT Bearer Authentication
-1. Navigate to `http://localhost:8080/swagger-ui`.
-2. Expand the `1. Authentication` section and call `POST /api/auth/login` with your credentials.
-3. Copy the returned `token` string from the JSON response.
-4. Click the green **Authorize 🔓** button at the top right of the Swagger UI page.
-5. Paste the token into the `Value:` box and click **Authorize**.
-6. All subsequent requests in Swagger UI will automatically attach the `Authorization: Bearer <token>` header.
+To try endpoints that require authentication, log in through the API, copy the returned token, and select **Authorize** in Swagger UI.
 
 ---
 
-## 📁 Project Directory Structure
+## Project Structure
 
 ```
-digital-locker-system-main/
-├── docker-compose.yml              # Multi-container Docker orchestration
-├── .env.example                    # Environment variable template
-├── openapi.json                    # Exported OpenAPI 3.0 schema
-├── TEST_DOCUMENTATION.md           # Comprehensive test execution & coverage report
-├── DEMO_SCRIPT.md                  # 8-10 minute live presentation guide
-├── VIVA_QA.md                      # 25 viva questions & answers
-├── FINAL_PROJECT_REPORT.md         # Final academic & project documentation
-│
-├── springapp/                      # Spring Boot 2.7 REST API Backend
-│   ├── pom.xml                     # Maven project descriptor & dependencies
-│   ├── Dockerfile                  # Multi-stage JDK 17 + Tesseract OCR build
+secure-vault/
+├── docker-compose.yml
+├── .env.example
+├── README.md
+├── FINAL_PROJECT_REPORT.md
+├── TEST_DOCUMENTATION.md
+├── docs/                  # OpenAPI export
+├── postman/               # Postman collection and environment
+├── springapp/              # Spring Boot API and tests
+│   ├── pom.xml
 │   └── src/
-│       ├── main/java/com/securevault/
-│       │   ├── config/             # AppConfig, OpenApiConfig, DatabaseSeeder
-│       │   ├── controller/         # 11 REST Controllers (Auth, Doc, Approval, etc.)
-│       │   ├── dto/                # Data Transfer Objects & validation annotations
-│       │   ├── entity/             # JPA Entities (User, Role, Document, Version, etc.)
-│       │   ├── exception/          # GlobalExceptionHandler & custom exceptions
-│       │   ├── repository/         # Spring Data JPA Repositories (10 interfaces)
-│       │   ├── security/           # JwtFilter, SecurityConfig, BruteForceGuard
-│       │   └── service/            # Core business logic services & OCR pipeline
-│       └── test/java/com/securevault/
-│           ├── controller/         # WebMvc slice controller tests
-│           ├── performance/        # 50-thread concurrent search benchmark
-│           ├── security/           # RBAC, Lockout, and IDOR defense tests
-│           └── service/            # Service unit tests (MockMvc + Mockito)
-│
-├── reactapp/                       # React 18 Single Page Application
-│   ├── package.json                # Node dependencies & test scripts
-│   ├── Dockerfile                  # Multi-stage Node build + Nginx alpine
-│   ├── nginx.conf                  # Nginx reverse proxy configuration
-│   ├── public/                     # Static assets & index.html
-│   └── src/
-│       ├── components/             # Reusable UI components (Navbar, Sidebar, Modal)
-│       ├── context/                # AuthContext & React Context providers
-│       ├── pages/                  # 12 Application views (Login, Upload, Verify, etc.)
-│       ├── redux/                  # Redux Toolkit slices (authSlice, docSlice)
-│       ├── services/               # Axios API service clients
-│       └── setupTests.js           # Jest DOM matchers & mock setups
-│
-├── docs/                           # Documentation artifacts
-└── postman/                        # Postman collection & environment files
+└── reactapp/               # React frontend and tests
+    ├── package.json
+    └── src/
 ```
 
 ---
 
-## 🧪 Testing & Quality Assurance
+## Tests
 
-The codebase includes an automated test harness covering backend unit, integration, and security tests, as well as frontend component tests.
+There are JUnit tests for the backend and Jest tests for the React app.
 
-### Test Execution Commands
+Run the backend tests from the project root:
 
-```bash
-# Execute all backend tests & generate JaCoCo report
-cd springapp
-mvn clean test
-
-# Execute 50-thread concurrency performance benchmark
-mvn test -Dtest=ConcurrentSearchPerformanceTest
-
-# Execute all frontend Jest & React Testing Library tests
-cd ../reactapp
-npm test -- --watchAll=false
+```sh
+mvn -f springapp/pom.xml clean test
 ```
 
-### Coverage & Test Metrics
-- **Total Backend Tests:** 232 passed (0 failures, 0 errors, 0 skipped).
-- **Service Layer Line Coverage:** **83.09%** verified via JaCoCo.
-- **Total Frontend Tests:** 40 passed across components, routing, and state slices.
-- **Search Concurrency Benchmark:** 50 concurrent threads achieved **961.54 RPS** with **22 ms** median latency and **0% error rate**.
+Run the concurrent search test:
 
-For in-depth analysis, refer to [`TEST_DOCUMENTATION.md`](TEST_DOCUMENTATION.md).
+```sh
+mvn -f springapp/pom.xml test -Dtest=ConcurrentSearchPerformanceTest
+```
 
----
+Run the frontend tests:
 
-## 🛡️ Security Architecture
+```sh
+npm --prefix reactapp test -- --watchAll=false
+```
 
-SecureVault implements OWASP Top 10 mitigation strategies:
-
-1. **A01: Broken Access Control:**
-   - Object-level ownership validation checks (`owner.email == auth.getName() || isAdmin`) on all file mutations, version rollbacks, and profile updates.
-2. **A02: Cryptographic Failures:**
-   - Passwords hashed with BCrypt.
-   - Files fingerprinted using SHA-256 digests.
-   - JWT tokens signed with HMAC-SHA256.
-3. **A03: Injection:**
-   - All queries parameterized via Spring Data JPA.
-   - MySQL FULLTEXT searches sanitized against query injection.
-4. **A04: Insecure Design:**
-   - Zero-Knowledge public verification endpoint reveals only authenticity status, timestamp, and non-sensitive metadata—no private user information or raw document downloads.
-5. **A05: Security Misconfiguration:**
-   - Custom `AccessDeniedHandler` and `AuthenticationEntryPoint` return standardized JSON errors without leaking stack traces or internal server paths.
-6. **A07: Identification and Authentication Failures:**
-   - Dual-keyed IP + Email brute force lockout blocks automated dictionary attacks after 5 incorrect credentials.
-   - Token blocklist ensures immediate revocation on logout.
+The project test report records 232 backend tests, 40 frontend tests, and 83.09% service-layer coverage. See [`TEST_DOCUMENTATION.md`](TEST_DOCUMENTATION.md) for the recorded results.
 
 ---
 
-## 📸 UI Screenshots
+## Security
 
-*(Placeholders for presentation slides and project manuals)*
+Security-related features in the project include:
 
-| Screen View | Description | Key Elements Captured |
-|---|---|---|
-| **1. Login & MFA Guard** | User login screen with lockout warning | Email/password form, register redirect, validation errors |
-| **2. Executive Dashboard** | Real-time overview of locker storage | Storage quota gauge, recent activity feed, quick upload |
-| **3. Secure Upload Studio** | File ingestion with drag-and-drop | Tika MIME detection, tag selector, folder assignment |
-| **4. Document Explorer** | Paginated grid & list view | Status pills (Pending, Approved), category tags, action menu |
-| **5. Version History Modal** | Version tree with rollback | SHA-256 hashes, author email, version timestamps, revert button |
-| **6. Full-Text Search Hub** | OCR text & keyword search | Instant debounce query, category filters, highlighted excerpts |
-| **7. Reviewer Approval Queue**| Dedicated reviewer dashboard | Document preview modal, comment drawer, Approve/Reject buttons |
-| **8. Public Verification Portal**| Zero-knowledge verification | QR reader, authenticity badge, SHA-256 file drop verification |
-| **9. Admin Control Panel** | User management & audit logs | Role modifier dropdown, user lock switch, CSV export button |
+- Endpoint and document-owner checks for access control.
+- BCrypt password hashing, signed JWTs, and token revocation on logout.
+- File type checks and SHA-256 checksums.
+- Login throttling and audit logs.
+- A public verification response that excludes private document contents and owner details.
+
+These are project features, not a security certification. Set strong, unique secrets and review the deployment settings before using the app with real data.
 
 ---
 
-## 🗺️ Product Roadmap
+## Roadmap
 
-- [x] Phase 1–11: Core Locker, OCR Pipeline, Approvals, QR Verification, Security Hardening.
-- [x] Phase 12: Automated Test Suites (JUnit 5, Mockito, RTL) & JaCoCo coverage $\ge$ 83%.
-- [x] Phase 13: Search concurrency performance optimization & benchmark.
-- [x] Phase 14: OpenAPI 3.0 documentation, Docker orchestration, and presentation materials.
-- [ ] **Phase 15 (Future):** Cloud Object Storage Adapter (AWS S3 / Google Cloud Storage).
-- [ ] **Phase 16 (Future):** Distributed Search Cluster (Elasticsearch / OpenSearch).
-- [ ] **Phase 17 (Future):** Asynchronous Email & SMS Notifications via RabbitMQ/Kafka.
-- [ ] **Phase 18 (Future):** Decentralized Document Integrity Ledger via Ethereum/Polygon Smart Contracts.
-- [ ] **Phase 19 (Future):** Autonomous AI Document Classification using Local LLM / Vision Models.
+I’d like to add cloud storage, improve search for larger collections, send notifications for sharing and reviews, and explore document classification and redaction.
 
 ---
-
-## 📄 License
-
-This project is licensed under the Apache License 2.0. See the [LICENSE](LICENSE) file for details.
